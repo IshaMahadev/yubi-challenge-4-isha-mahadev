@@ -1,0 +1,69 @@
+[build-system]
+requires = ["setuptools==77.0.3", "wheel==0.46.3"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "voiceaudit"
+version = "0.1.0"
+description = "AI Voice Agent Safety & Invariant Verification Framework (Yubi Challenge Problem 4)"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "pydantic==2.13.4",
+    "orjson==3.11.8",
+    "PyYAML==6.0.2",
+    "scikit-learn==1.6.1",
+    "Jinja2==3.1.6",
+    "tzdata==2025.1",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest==9.1.0",
+    "hypothesis==6.170.28",
+    "ruff==0.17.6",
+    "mypy==2.4.1",
+    "types-PyYAML==6.0.12.20261122",
+    "setuptools==77.0.3",
+    "wheel==0.46.3",
+]
+
+[project.scripts]
+voiceaudit = "voiceaudit.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+voiceaudit = ["policies/*.yaml", "templates/*.html", "models/*.json"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
+ignore = ["E501"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+mypy_path = "src"
+warn_unreachable = true
+
+[[tool.mypy.overrides]]
+module = ["sklearn", "sklearn.*", "numpy", "numpy.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-q --strict-markers"
+markers = [
+    "invariant: core auditor invariant tests",
+    "edge: boundary and degenerate event stream tests",
+    "adversarial: obfuscation, Hinglish, ASR noise, and ReDoS tests",
+    "property: hypothesis property-based tests",
+    "unit: unit tests",
+]

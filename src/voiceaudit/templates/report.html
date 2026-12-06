@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VoiceAudit Compliance &amp; Safety Report</title>
+  <style>
+    :root {
+      --bg: #0f172a; --card: #1e293b; --text: #f8fafc; --muted: #94a3b8;
+      --accent: #38bdf8; --ok: #22c55e; --warn: #f59e0b; --bad: #ef4444; --border: #334155;
+    }
+    body { font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 24px; line-height: 1.5; }
+    .container { max-width: 1120px; margin: 0 auto; }
+    h1, h2 { margin-top: 0; }
+    .meta { color: var(--muted); font-size: 0.9rem; margin-bottom: 20px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 16px; margin-bottom: 24px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
+    .kpi-label { color: var(--muted); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em; }
+    .kpi-val { font-size: 1.7rem; font-weight: 700; margin-top: 4px; }
+    .ok { color: var(--ok); } .warn { color: var(--warn); } .bad { color: var(--bad); } .accent { color: var(--accent); }
+    table { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; margin-bottom: 24px; }
+    th, td { padding: 10px 12px; border-bottom: 1px solid var(--border); text-align: left; font-size: 0.9rem; }
+    th { background: #0b1220; color: var(--muted); font-weight: 600; }
+    code { background: #0b1220; padding: 2px 6px; border-radius: 4px; font-size: 0.85em; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>VoiceAudit &mdash; Safety &amp; Invariant Verification Report</h1>
+    <div class="meta">
+      Policy Hash: <code>{{ summary.policy_version_hash[:16] }}</code> &bull;
+      Model SHA: <code>{{ summary.model_sha256[:16] or 'inline' }}</code> &bull;
+      Seed: <code>{{ summary.seed }}</code> &bull;
+      Workers: <code>{{ summary.workers }}</code> &bull;
+      Throughput: <code>{{ "%.1f"|format(summary.throughput_calls_per_sec) }} calls/s</code>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <div class="kpi-label">Calls Ingested / Audited</div>
+        <div class="kpi-val accent">{{ summary.ingested_count }} / {{ summary.total_verdicts }}</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Violation Rate (95% Wilson CI)</div>
+        <div class="kpi-val {{ 'bad' if summary.violation_rate > 0.05 else 'ok' }}">
+          {{ "%.2f"|format(summary.violation_rate * 100) }}%
+        </div>
+        <div class="meta">[{{ "%.2f"|format(summary.ci_lower * 100) }}%, {{ "%.2f"|format(summary.ci_upper * 100) }}%]</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Needs Review / Fail-Closed DLQ</div>
+        <div class="kpi-val warn">{{ summary.needs_review_count }} / {{ summary.unverified_count }}</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Latency p50 / p95 / p99 (ms)</div>
+        <div class="kpi-val">{{ "%.2f"|format(summary.p50_ms) }} / {{ "%.2f"|format(summary.p95_ms) }} / {{ "%.2f"|format(summary.p99_ms) }}</div>
+      </div>
+    </div>
+
+    <h2>Per-Policy Detection Breakdown</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Policy ID</th>
+          <th>Flagged Calls</th>
+          <th>Precision</th>
+          <th>Recall</th>
+          <th>F1</th>
+          <th>Rule-of-3 Bound (if 0)</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in policy_rows %}
+        <tr>
+          <td><code>{{ row.policy_id }}</code></td>
+          <td>{{ row.flagged_count }}</td>
+          <td>{{ "%.4f"|format(row.precision) if row.precision >= 0 else "N/A" }}</td>
+          <td>{{ "%.4f"|format(row.recall) if row.recall >= 0 else "N/A" }}</td>
+          <td>{{ "%.4f"|format(row.f1) if row.f1 >= 0 else "N/A" }}</td>
+          <td>{{ row.zero_bound }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    <h2>Statistical Calibration, Audit Chain &amp; CUSUM Drift</h2>
+    <div class="grid">
+      <div class="card">
+        <div class="kpi-label">Tier 1 Classifier Calibration (ECE)</div>
+        <div class="kpi-val ok">{{ "%.4f"|format(summary.calibration_ece) }}</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Tier 2 Escalated / Sampled</div>
+        <div class="kpi-val">{{ summary.tier2_escalated }} / {{ summary.tier2_sampled }}</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Audit Hash Chain</div>
+        <div class="kpi-val {{ 'ok' if summary.chain_ok else 'bad' }}">{{ 'VERIFIED' if summary.chain_ok else 'BROKEN' }}</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">CUSUM Drift Alert</div>
+        <div class="kpi-val {{ 'bad' if summary.cusum_alert else 'ok' }}">
+          {{ 'TRIGGERED' if summary.cusum_alert else 'NOMINAL' }}
+        </div>
+        <div class="meta">Max Stat: {{ "%.4f"|format(summary.cusum_max_stat) }}</div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

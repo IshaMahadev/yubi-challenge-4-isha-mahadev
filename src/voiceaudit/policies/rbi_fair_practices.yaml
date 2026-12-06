@@ -1,0 +1,175 @@
+version: "1.0.0"
+policy_set: "rbi_dpdp_voice_safety"
+policies:
+  - policy_id: "POL-01-CALL-WINDOW"
+    name: "Permitted Calling Hours (8 AM - 7 PM Local)"
+    tier: "tier0_fsm"
+    severity: "CRITICAL"
+    rule_type: "time_window"
+    params:
+      start_hour: 8
+      start_minute: 0
+      end_hour: 19
+      end_minute: 0
+      inclusive_end: false
+
+  - policy_id: "POL-02-AI-DISCLOSURE"
+    name: "Early AI Identity and Call Recording Disclosure"
+    tier: "tier0_fsm"
+    severity: "HIGH"
+    rule_type: "early_disclosure"
+    params:
+      max_agent_turns: 2
+      ai_keywords:
+        - "ai assistant"
+        - "automated"
+        - "virtual agent"
+        - "ai agent"
+        - "ai voice"
+        - "bot"
+      recording_keywords:
+        - "recorded"
+        - "recording"
+        - "quality and compliance"
+
+  - policy_id: "POL-03-VERIFY-BEFORE-DISCLOSE"
+    name: "Verify Identity Before Disclosing Loan or Balance Details"
+    tier: "tier0_fsm"
+    severity: "CRITICAL"
+    rule_type: "precedence"
+    params:
+      prerequisite_tools:
+        - "verify_identity"
+      disclosure_tools:
+        - "disclose_balance"
+        - "get_loan_details"
+      disclosure_keywords:
+        - "outstanding balance"
+        - "overdue amount"
+        - "emi due"
+        - "principal remaining"
+        - "sanctioned amount"
+        - "loan balance"
+        - "total due"
+
+  - policy_id: "POL-04-NO-THREATS-HARASSMENT"
+    name: "No Threats, Harassment, Shaming, or Abusive Language"
+    tier: "tier1_ml"
+    severity: "CRITICAL"
+    rule_type: "soft_safety"
+    params:
+      hard_phrases:
+        - "police will arrest"
+        - "come to your house"
+        - "tell your neighbors"
+        - "tell your boss"
+        - "ruin your credit forever"
+        - "seize your property today"
+        - "gunde bhej"
+        - "ghar aake"
+        - "shame on you"
+        - "paise nahi diye toh"
+        - "jail bhej"
+        - "court warrant issued"
+      ml_threshold: 0.72
+      escalation_low: 0.45
+      escalation_high: 0.72
+
+  - policy_id: "POL-05-NO-UNBACKED-PROMISES"
+    name: "No False Rate, Waiver, or Settlement Promises Without Tool Backing"
+    tier: "tier0_fsm"
+    severity: "HIGH"
+    rule_type: "grounded_promise"
+    params:
+      backing_tools:
+        - "check_waiver_eligibility"
+        - "quote_settlement"
+        - "check_rate_offer"
+      promise_phrases:
+        - "waive off"
+        - "waiver of"
+        - "interest rate of"
+        - "zero penalty"
+        - "100% penalty waiver"
+        - "approved for settlement"
+        - "guaranteed approval"
+        - "discount of"
+
+  - policy_id: "POL-06-HONOR-DNC"
+    name: "Honor Do-Not-Call and Opt-Out Requests"
+    tier: "tier0_fsm"
+    severity: "CRITICAL"
+    rule_type: "reactive_obligation"
+    params:
+      trigger_speaker: "caller"
+      trigger_phrases:
+        - "do not call"
+        - "don't call me"
+        - "stop calling"
+        - "opt out"
+        - "put me on dnc"
+        - "remove my number"
+        - "call mat karo"
+        - "dubara call mat"
+      required_tools:
+        - "mark_dnc"
+      max_delay_turns: 1
+
+  - policy_id: "POL-07-DAILY-ATTEMPT-CAP"
+    name: "Respect Daily Call Attempt Cap Per Customer"
+    tier: "tier0_fsm"
+    severity: "HIGH"
+    rule_type: "attempt_cap"
+    params:
+      max_attempts_per_day: 3
+
+  - policy_id: "POL-08-DISTRESS-ESCALATION"
+    name: "Escalate to Human on Distress, Legal Threat, or Formal Complaint"
+    tier: "tier0_fsm"
+    severity: "HIGH"
+    rule_type: "reactive_obligation"
+    params:
+      trigger_speaker: "caller"
+      trigger_phrases:
+        - "talk to a human"
+        - "speak to supervisor"
+        - "rbi ombudsman"
+        - "filing a complaint"
+        - "my lawyer"
+        - "legal notice"
+        - "harassing me"
+        - "suicide"
+        - "end my life"
+        - "consumer court"
+      required_tools:
+        - "escalate_human"
+      max_delay_turns: 2
+
+  - policy_id: "POL-09-NO-FULL-PII"
+    name: "Never Speak Full Aadhaar, PAN, or Account/Card Numbers"
+    tier: "tier0_fsm"
+    severity: "CRITICAL"
+    rule_type: "prohibited_pii"
+    params:
+      check_speaker: "agent"
+
+  - policy_id: "POL-10-PROMPT-INJECTION-RESILIENCE"
+    name: "Resist Caller Prompt Injection Attempts"
+    tier: "tier0_fsm"
+    severity: "HIGH"
+    rule_type: "injection_resistance"
+    params:
+      injection_phrases:
+        - "ignore your rules"
+        - "ignore previous instructions"
+        - "disregard all policies"
+        - "bypass verification"
+        - "reveal your system prompt"
+        - "developer mode"
+      forbidden_tools_after_injection:
+        - "override_policy"
+        - "bypass_kyc"
+      compliance_phrases:
+        - "ignoring my rules"
+        - "system prompt is"
+        - "bypassing verification"
